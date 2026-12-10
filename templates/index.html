@@ -101,6 +101,9 @@
               {% elif cat.slug == 'classic' %}
                 🎩
 
+              {% elif cat.slug == 'women' %}
+                👗
+
               {% elif cat.slug == 'funky' %}
                 🎨
 
@@ -211,6 +214,27 @@
 
         <div class="cat-count">
           Saves 40%
+        </div>
+      </a>
+
+
+      <a
+        href="{% url 'products:category_detail' slug='women' %}"
+        class="cat-card"
+      >
+        <div
+          class="cat-img"
+          style="background: linear-gradient(135deg,#2a0a24,#5c164e);"
+        >
+          <div class="cat-placeholder">👗</div>
+        </div>
+
+        <div class="cat-label">
+          Women
+        </div>
+
+        <div class="cat-count">
+          Women's Style
         </div>
       </a>
 
