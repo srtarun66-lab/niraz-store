@@ -115,3 +115,15 @@ class ProductImage(models.Model):
 
     def __str__(self):
         return f"Image for {self.product.name} (Order: {self.display_order})"
+
+
+def ensure_women_category():
+    """Ensure the Women category exists even if data migrations have not run on deploy."""
+    category, _ = Category.objects.get_or_create(
+        slug="women",
+        defaults={
+            "name": "Women",
+            "description": "Curated women's fashion & styles.",
+        },
+    )
+    return category

@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 
-from .models import Category, Product, ProductImage
+from .models import Category, Product, ProductImage, ensure_women_category
 from .imgbb import upload_to_imgbb
 
 
@@ -146,3 +146,8 @@ class ProductAdmin(admin.ModelAdmin):
     inlines = [
         ProductImageInline
     ]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "category":
+            ensure_women_category()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)

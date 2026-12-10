@@ -1,11 +1,14 @@
 from django.shortcuts import render, get_object_or_404
 from django.db.models import Prefetch
 
-from .models import Category, Product, ProductImage
+from .models import Category, Product, ProductImage, ensure_women_category
 
 
 def category_detail(request, slug):
-    category = get_object_or_404(Category, slug=slug)
+    if slug == 'women':
+        category = ensure_women_category()
+    else:
+        category = get_object_or_404(Category, slug=slug)
 
     products = (
         Product.objects

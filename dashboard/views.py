@@ -10,7 +10,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.db.models import Sum, Count
 from django.contrib import messages
 
-from products.models import Product, ProductImage
+from products.models import Product, ProductImage, ensure_women_category
 from products.imgbb import resolve_direct_image_url
 from orders.models import Order, OrderItem
 
@@ -214,6 +214,8 @@ def product_list(request):
 @login_required
 def product_add(request):
 
+    ensure_women_category()
+
     if request.method == "POST":
 
         form = ProductForm(
@@ -306,6 +308,8 @@ def product_add(request):
 
 @login_required
 def product_edit(request, pk):
+
+    ensure_women_category()
 
     product = get_object_or_404(
         Product,

@@ -1,8 +1,9 @@
 from django.shortcuts import render
-from products.models import Product, Category
+from products.models import Product, Category, ensure_women_category
 
 
 def index(request):
+    ensure_women_category()
     # Fetch categories
     categories = Category.objects.all()
     # Fetch featured products
