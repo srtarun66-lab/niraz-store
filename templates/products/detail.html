@@ -71,7 +71,7 @@
 
               <div
                 class="thumb {% if forloop.first %}active{% endif %}"
-                onclick="changeDetailImage('{{ img_obj.image }}', this)"
+                onclick="changeDetailImage('{{ img_obj.image|escapejs }}', this)"
               >
 
                 <img
@@ -464,9 +464,21 @@
         'mainImgObj'
       );
 
+    const mainEmoji =
+      document.getElementById(
+        'mainEmojiObj'
+      );
+
     if (mainImage) {
 
       mainImage.src = src;
+      mainImage.style.display = 'block';
+
+    }
+
+    if (mainEmoji) {
+
+      mainEmoji.style.display = 'none';
 
     }
 

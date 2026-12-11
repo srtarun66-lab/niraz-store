@@ -2,11 +2,10 @@ from django import forms
 from products.models import Product
 
 
-class ProductForm(forms.ModelForm):
-
-    image = forms.ImageField(
+def _build_image_file_field(label):
+    return forms.ImageField(
         required=False,
-        label="Upload Product Image File",
+        label=label,
         widget=forms.ClearableFileInput(
             attrs={
                 "accept": "image/*",
@@ -15,16 +14,30 @@ class ProductForm(forms.ModelForm):
         ),
     )
 
-    image_url = forms.URLField(
+
+def _build_image_url_field(label):
+    return forms.URLField(
         required=False,
-        label="Or Paste Existing ImgBB Image URL",
+        label=label,
         widget=forms.URLInput(
             attrs={
-                "class": "form-control",
-                "placeholder": "https://i.ibb.co/... (if already uploaded to ImgBB)",
+                "class": "form-input",
+                "placeholder": "https://i.ibb.co/... (or direct image URL)",
             }
         ),
     )
+
+
+class ProductForm(forms.ModelForm):
+
+    image = _build_image_file_field("Upload Main Image File")
+    image_url = _build_image_url_field("Or Paste Main Image URL")
+
+    image_2 = _build_image_file_field("Upload Second Image File")
+    image_url_2 = _build_image_url_field("Or Paste Second Image URL")
+
+    image_3 = _build_image_file_field("Upload Third Image File")
+    image_url_3 = _build_image_url_field("Or Paste Third Image URL")
 
     class Meta:
         model = Product

@@ -80,47 +80,151 @@
           <!-- IMGBB IMAGE UPLOAD / URL SECTION -->
           <div style="background: rgba(139, 92, 246, 0.05); border: 1px dashed var(--purple); border-radius: var(--radius); padding: 20px; margin: 24px 0;">
             <div style="font-family: var(--font-head); font-weight: 700; font-size: 14px; margin-bottom: 6px; color: var(--purple);">
-              🖼️ PRODUCT IMAGE (ImgBB Integration)
+              🖼️ PRODUCT IMAGES
             </div>
             <p style="font-size: 12px; color: var(--gray); margin-bottom: 16px;">
-              You can either upload an image file (automatically uploaded to ImgBB) OR paste an existing ImgBB link.
+              Add your Main Image, and click <strong>+ Add Image</strong> whenever you want to add a 2nd, 3rd, or more images. Click any thumbnail to preview just like the product page.
             </p>
 
-            {% if product and product.images.exists %}
-              <div style="margin-bottom: 20px; background: rgba(255,255,255,0.02); padding: 14px; border-radius: 8px;">
-                <span style="font-size: 13px; font-weight: 600; color: var(--white); display:block; margin-bottom: 10px;">Current Product Images:</span>
-                <div style="display:flex; gap:16px; flex-wrap:wrap;">
-                  {% for img in product.images.all %}
-                    <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
-                      <div style="position:relative; width:90px; height:90px; border-radius:8px; overflow:hidden; border:1px solid var(--border); background:#000;">
-                        <img src="{{ img.image }}" alt="Product Image" style="width:100%; height:100%; object-fit:cover;">
-                      </div>
-                      <button type="submit"
-                              formaction="{% url 'dashboard:product_image_delete' product_pk=product.id image_pk=img.id %}"
-                              formnovalidate
-                              onclick="return confirm('Remove this image?');"
-                              style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #EF4444; font-size: 11px; padding: 4px 8px; border-radius: 4px; cursor: pointer;">
-                        🗑️ Delete
-                      </button>
-                    </div>
-                  {% endfor %}
+            <!-- AMAZON-STYLE ADMIN PREVIEW -->
+            <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+              <div id="adminThumbStrip" style="display:flex; flex-direction:column; gap:10px;">
+                {% for slot in image_slots %}
+                  <button type="button"
+                          id="adminThumbBtn{{ slot.order }}"
+                          class="admin-gallery-thumb {% if forloop.first %}active{% endif %}"
+                          data-slot="{{ slot.order }}"
+                          onclick="selectAdminPreviewSlot({{ slot.order }})"
+                          style="width:68px; height:68px; border-radius:8px; border:2px solid {% if forloop.first %}var(--purple){% else %}var(--border){% endif %}; background:#0b0b0f; overflow:hidden; cursor:pointer; display:{% if slot.is_visible %}flex{% else %}none{% endif %}; align-items:center; justify-content:center; padding:0; color:var(--gray); font-size:11px; font-weight:700;">
+                    <img id="adminThumbImg{{ slot.order }}"
+                         src="{% if slot.existing_image %}{{ slot.existing_image.image }}{% endif %}"
+                         alt="{{ slot.label }}"
+                         style="width:100%; height:100%; object-fit:cover; display:{% if slot.existing_image %}block{% else %}none{% endif %};">
+                    <span id="adminThumbPlaceholder{{ slot.order }}" style="display:{% if slot.existing_image %}none{% else %}block{% endif %};">#{{ slot.order }}</span>
+                  </button>
+                {% endfor %}
+
+                {% for extra in extra_saved_images %}
+                  <button type="button"
+                          id="adminThumbBtn{{ extra.order }}"
+                          class="admin-gallery-thumb"
+                          data-slot="{{ extra.order }}"
+                          onclick="selectAdminPreviewSlot({{ extra.order }})"
+                          style="width:68px; height:68px; border-radius:8px; border:2px solid var(--border); background:#0b0b0f; overflow:hidden; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; color:var(--gray); font-size:11px; font-weight:700;">
+                    <img id="adminThumbImg{{ extra.order }}"
+                         src="{{ extra.existing_image.image }}"
+                         alt="{{ extra.label }}"
+                         style="width:100%; height:100%; object-fit:cover; display:block;">
+                    <span id="adminThumbPlaceholder{{ extra.order }}" style="display:none;">#{{ extra.order }}</span>
+                  </button>
+                {% endfor %}
+
+                <button type="button"
+                        id="adminThumbAddBtn"
+                        onclick="addNextImageSlot()"
+                        title="Add another image"
+                        style="width:68px; height:68px; border-radius:8px; border:2px dashed var(--purple); background:rgba(139, 92, 246, 0.08); cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; color:var(--purple); font-size:24px; font-weight:700;">
+                  +
+                </button>
+              </div>
+
+              <div style="flex:1; min-width:220px;">
+                <div id="adminMainPreviewLabel" style="font-size:12px; font-weight:700; color:var(--gray); margin-bottom:8px; text-transform:uppercase; letter-spacing:1px;">
+                  Preview: Main Image
+                </div>
+                <div style="width:100%; max-width:320px; height:280px; border-radius:10px; border:1px solid var(--border); background:#0b0b0f; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+                  <img id="adminMainPreviewImg"
+                       src="{% if image_slots.0.existing_image %}{{ image_slots.0.existing_image.image }}{% endif %}"
+                       alt="Product Preview"
+                       style="width:100%; height:100%; object-fit:contain; display:{% if image_slots.0.existing_image %}block{% else %}none{% endif %};">
+                  <span id="adminMainPreviewEmpty" style="color:var(--gray2); font-size:13px; display:{% if image_slots.0.existing_image %}none{% else %}block{% endif %};">
+                    Select or paste an image to preview
+                  </span>
                 </div>
               </div>
-            {% endif %}
-
-            <div class="form-row">
-              <div class="form-group" style="margin-bottom: 12px;">
-                <label class="form-label" for="id_image">Option 1: Upload File from Device</label>
-                {{ form.image }}
-                {% if form.image.errors %}<p style="color: #EF4444; font-size:12px; margin-top:4px;">{{ form.image.errors.0 }}</p>{% endif %}
-              </div>
-
-              <div class="form-group" style="margin-bottom: 12px;">
-                <label class="form-label" for="{{ form.image_url.id_for_label }}">Option 2: Or Direct ImgBB Image URL</label>
-                {{ form.image_url }}
-                {% if form.image_url.errors %}<p style="color: #EF4444; font-size:12px; margin-top:4px;">{{ form.image_url.errors.0 }}</p>{% endif %}
-              </div>
             </div>
+
+            <!-- IMAGE INPUT SLOTS (ONLY MAIN IMAGE SHOWN BY DEFAULT) -->
+            <div id="imageSlotsContainer">
+              {% for slot in image_slots %}
+                <div id="imageSlotCard{{ slot.order }}"
+                     style="display:{% if slot.is_visible %}block{% else %}none{% endif %}; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:12px; flex-wrap:wrap;">
+                    <span style="font-size: 13px; font-weight: 700; color: var(--white);">
+                      {{ slot.order }}. {{ slot.label }}
+                    </span>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                      {% if product and slot.existing_image %}
+                        <button type="submit"
+                                formaction="{% url 'dashboard:product_image_delete' product_pk=product.id image_pk=slot.existing_image.id %}"
+                                formnovalidate
+                                onclick="return confirm('Remove {{ slot.label }}?');"
+                                style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #EF4444; font-size: 11px; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
+                          🗑️ Remove Saved
+                        </button>
+                      {% elif slot.order > 1 %}
+                        <button type="button"
+                                onclick="hideImageSlot({{ slot.order }})"
+                                style="background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--gray); font-size: 11px; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
+                          ✕ Remove
+                        </button>
+                      {% endif %}
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group" style="margin-bottom: 6px;">
+                      <label class="form-label" for="{{ slot.file_field.id_for_label }}">{{ slot.file_field.label }}</label>
+                      {{ slot.file_field }}
+                      {% if slot.file_field.errors %}<p style="color: #EF4444; font-size:12px; margin-top:4px;">{{ slot.file_field.errors.0 }}</p>{% endif %}
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 6px;">
+                      <label class="form-label" for="{{ slot.url_field.id_for_label }}">{{ slot.url_field.label }}</label>
+                      {{ slot.url_field }}
+                      {% if slot.url_field.errors %}<p style="color: #EF4444; font-size:12px; margin-top:4px;">{{ slot.url_field.errors.0 }}</p>{% endif %}
+                    </div>
+                  </div>
+                </div>
+              {% endfor %}
+
+              {% for extra in extra_saved_images %}
+                <div id="imageSlotCard{{ extra.order }}"
+                     style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:12px; flex-wrap:wrap;">
+                    <span style="font-size: 13px; font-weight: 700; color: var(--white);">
+                      {{ extra.order }}. {{ extra.label }}
+                    </span>
+                    {% if product %}
+                      <button type="submit"
+                              formaction="{% url 'dashboard:product_image_delete' product_pk=product.id image_pk=extra.existing_image.id %}"
+                              formnovalidate
+                              onclick="return confirm('Remove {{ extra.label }}?');"
+                              style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #EF4444; font-size: 11px; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
+                        🗑️ Remove Saved
+                      </button>
+                    {% endif %}
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group" style="margin-bottom: 6px;">
+                      <label class="form-label" for="id_extra_image_file_{{ extra.order }}">Upload Image #{{ extra.order }} File</label>
+                      <input type="file" name="extra_image_file_{{ extra.order }}" id="id_extra_image_file_{{ extra.order }}" accept="image/*" class="product-image-input">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 6px;">
+                      <label class="form-label" for="id_extra_image_url_{{ extra.order }}">Or Paste Image #{{ extra.order }} URL</label>
+                      <input type="url" name="extra_image_url_{{ extra.order }}" id="id_extra_image_url_{{ extra.order }}" class="form-input" placeholder="https://i.ibb.co/... (or direct image URL)">
+                    </div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+
+            <button type="button"
+                    id="addMoreImageBtn"
+                    onclick="addNextImageSlot()"
+                    style="display:inline-flex; align-items:center; gap:8px; background: rgba(139, 92, 246, 0.15); border: 1px solid var(--purple); color: var(--white); font-family: var(--font-head); font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 10px 18px; border-radius: 8px; cursor: pointer;">
+              + Add Image
+            </button>
           </div>
           
           <div class="form-group" style="display:flex; flex-direction:column; gap:12px; margin-top:20px;">
@@ -149,4 +253,204 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const adminSlotMeta = {
+    1: { label: 'Main Image', fileId: '{{ form.image.id_for_label }}', urlId: '{{ form.image_url.id_for_label }}', savedSrc: '{% if image_slots.0.existing_image %}{{ image_slots.0.existing_image.image|escapejs }}{% endif %}' },
+    2: { label: 'Second Image', fileId: '{{ form.image_2.id_for_label }}', urlId: '{{ form.image_url_2.id_for_label }}', savedSrc: '{% if image_slots.1.existing_image %}{{ image_slots.1.existing_image.image|escapejs }}{% endif %}' },
+    3: { label: 'Third Image', fileId: '{{ form.image_3.id_for_label }}', urlId: '{% if image_slots.2.existing_image %}{{ image_slots.2.existing_image.image|escapejs }}{% endif %}' }
+  };
+
+  {% for extra in extra_saved_images %}
+  adminSlotMeta[{{ extra.order }}] = {
+    label: '{{ extra.label|escapejs }}',
+    fileId: 'id_extra_image_file_{{ extra.order }}',
+    urlId: 'id_extra_image_url_{{ extra.order }}',
+    savedSrc: '{{ extra.existing_image.image|escapejs }}'
+  };
+  {% endfor %}
+
+  const adminPreviewSources = {};
+  Object.keys(adminSlotMeta).forEach(function (key) {
+    adminPreviewSources[key] = adminSlotMeta[key].savedSrc || '';
+  });
+
+  let activeAdminSlot = 1;
+  let maxDynamicSlot = Math.max(3, ...Object.keys(adminSlotMeta).map(Number));
+
+  function renderAdminPreview() {
+    const mainImg = document.getElementById('adminMainPreviewImg');
+    const mainEmpty = document.getElementById('adminMainPreviewEmpty');
+    const mainLabel = document.getElementById('adminMainPreviewLabel');
+    const src = adminPreviewSources[activeAdminSlot] || '';
+
+    if (mainLabel && adminSlotMeta[activeAdminSlot]) {
+      mainLabel.textContent = 'Preview: ' + adminSlotMeta[activeAdminSlot].label;
+    }
+
+    if (src) {
+      mainImg.src = src;
+      mainImg.style.display = 'block';
+      mainEmpty.style.display = 'none';
+    } else {
+      mainImg.removeAttribute('src');
+      mainImg.style.display = 'none';
+      mainEmpty.style.display = 'block';
+    }
+
+    document.querySelectorAll('.admin-gallery-thumb').forEach(function (btn) {
+      const slot = Number(btn.getAttribute('data-slot'));
+      btn.style.borderColor = slot === activeAdminSlot ? 'var(--purple)' : 'var(--border)';
+    });
+  }
+
+  function updateSlotThumbnail(slot, src) {
+    adminPreviewSources[slot] = src || (adminSlotMeta[slot] && adminSlotMeta[slot].savedSrc) || '';
+    const thumbImg = document.getElementById('adminThumbImg' + slot);
+    const thumbPlaceholder = document.getElementById('adminThumbPlaceholder' + slot);
+
+    if (thumbImg && thumbPlaceholder) {
+      if (adminPreviewSources[slot]) {
+        thumbImg.src = adminPreviewSources[slot];
+        thumbImg.style.display = 'block';
+        thumbPlaceholder.style.display = 'none';
+      } else {
+        thumbImg.removeAttribute('src');
+        thumbImg.style.display = 'none';
+        thumbPlaceholder.style.display = 'block';
+      }
+    }
+
+    activeAdminSlot = slot;
+    renderAdminPreview();
+  }
+
+  function selectAdminPreviewSlot(slot) {
+    activeAdminSlot = slot;
+    renderAdminPreview();
+  }
+
+  function bindSlotInputs(slot) {
+    const meta = adminSlotMeta[slot];
+    if (!meta) return;
+    const fileInput = document.getElementById(meta.fileId);
+    const urlInput = document.getElementById(meta.urlId);
+
+    if (fileInput && !fileInput.dataset.boundPreview) {
+      fileInput.dataset.boundPreview = '1';
+      fileInput.addEventListener('change', function () {
+        const file = this.files && this.files[0];
+        if (file) {
+          updateSlotThumbnail(slot, URL.createObjectURL(file));
+        } else {
+          updateSlotThumbnail(slot, urlInput ? urlInput.value.trim() : '');
+        }
+      });
+    }
+
+    if (urlInput && !urlInput.dataset.boundPreview) {
+      urlInput.dataset.boundPreview = '1';
+      urlInput.addEventListener('input', function () {
+        if (!(fileInput && fileInput.files && fileInput.files[0])) {
+          updateSlotThumbnail(slot, this.value.trim());
+        }
+      });
+    }
+  }
+
+  function hideImageSlot(slot) {
+    const card = document.getElementById('imageSlotCard' + slot);
+    const thumbBtn = document.getElementById('adminThumbBtn' + slot);
+    const meta = adminSlotMeta[slot];
+
+    if (meta) {
+      const fileInput = document.getElementById(meta.fileId);
+      const urlInput = document.getElementById(meta.urlId);
+      if (fileInput) fileInput.value = '';
+      if (urlInput) urlInput.value = '';
+    }
+
+    if (slot > 3 && card && thumbBtn) {
+      card.remove();
+      thumbBtn.remove();
+      delete adminSlotMeta[slot];
+      delete adminPreviewSources[slot];
+    } else {
+      if (card) card.style.display = 'none';
+      if (thumbBtn) thumbBtn.style.display = 'none';
+      updateSlotThumbnail(slot, '');
+    }
+
+    activeAdminSlot = 1;
+    renderAdminPreview();
+  }
+
+  function addNextImageSlot() {
+    for (const slot of [2, 3]) {
+      const card = document.getElementById('imageSlotCard' + slot);
+      const thumbBtn = document.getElementById('adminThumbBtn' + slot);
+      if (card && card.style.display === 'none') {
+        card.style.display = 'block';
+        if (thumbBtn) thumbBtn.style.display = 'flex';
+        selectAdminPreviewSlot(slot);
+        return;
+      }
+    }
+
+    maxDynamicSlot += 1;
+    const slot = maxDynamicSlot;
+    const fileId = 'id_extra_image_file_' + slot;
+    const urlId = 'id_extra_image_url_' + slot;
+
+    adminSlotMeta[slot] = {
+      label: 'Image #' + slot,
+      fileId: fileId,
+      urlId: urlId,
+      savedSrc: ''
+    };
+    adminPreviewSources[slot] = '';
+
+    const thumbStrip = document.getElementById('adminThumbStrip');
+    const thumbAddBtn = document.getElementById('adminThumbAddBtn');
+    const thumbBtn = document.createElement('button');
+    thumbBtn.type = 'button';
+    thumbBtn.id = 'adminThumbBtn' + slot;
+    thumbBtn.className = 'admin-gallery-thumb';
+    thumbBtn.setAttribute('data-slot', String(slot));
+    thumbBtn.onclick = function () { selectAdminPreviewSlot(slot); };
+    thumbBtn.style.cssText = 'width:68px; height:68px; border-radius:8px; border:2px solid var(--border); background:#0b0b0f; overflow:hidden; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; color:var(--gray); font-size:11px; font-weight:700;';
+    thumbBtn.innerHTML = '<img id="adminThumbImg' + slot + '" alt="Image #' + slot + '" style="width:100%; height:100%; object-fit:cover; display:none;"><span id="adminThumbPlaceholder' + slot + '">#' + slot + '</span>';
+    thumbStrip.insertBefore(thumbBtn, thumbAddBtn);
+
+    const container = document.getElementById('imageSlotsContainer');
+    const card = document.createElement('div');
+    card.id = 'imageSlotCard' + slot;
+    card.style.cssText = 'background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px;';
+    card.innerHTML =
+      '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:12px; flex-wrap:wrap;">' +
+        '<span style="font-size: 13px; font-weight: 700; color: var(--white);">' + slot + '. Image #' + slot + '</span>' +
+        '<button type="button" onclick="hideImageSlot(' + slot + ')" style="background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--gray); font-size: 11px; padding: 4px 10px; border-radius: 4px; cursor: pointer;">✕ Remove</button>' +
+      '</div>' +
+      '<div class="form-row">' +
+        '<div class="form-group" style="margin-bottom: 6px;">' +
+          '<label class="form-label" for="' + fileId + '">Upload Image #' + slot + ' File</label>' +
+          '<input type="file" name="extra_image_file_' + slot + '" id="' + fileId + '" accept="image/*" class="product-image-input">' +
+        '</div>' +
+        '<div class="form-group" style="margin-bottom: 6px;">' +
+          '<label class="form-label" for="' + urlId + '">Or Paste Image #' + slot + ' URL</label>' +
+          '<input type="url" name="extra_image_url_' + slot + '" id="' + urlId + '" class="form-input" placeholder="https://i.ibb.co/... (or direct image URL)">' +
+        '</div>' +
+      '</div>';
+    container.appendChild(card);
+
+    bindSlotInputs(slot);
+    selectAdminPreviewSlot(slot);
+  }
+
+  Object.keys(adminSlotMeta).forEach(function (key) {
+    bindSlotInputs(Number(key));
+  });
+</script>
 {% endblock %}

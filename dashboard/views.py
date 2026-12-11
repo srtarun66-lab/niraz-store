@@ -207,6 +207,98 @@ def product_list(request):
     )
 
 
+IMAGE_SLOTS = (
+    (1, "Main Image", "image", "image_url"),
+    (2, "Second Image", "image_2", "image_url_2"),
+    (3, "Third Image", "image_3", "image_url_3"),
+)
+
+
+def _resolve_slot_images(request, form):
+    """Resolve uploaded files or URLs for Main, Second, Third, and any extra dynamic slots."""
+    resolved = []
+    has_errors = False
+
+    for order, _label, file_field, url_field in IMAGE_SLOTS:
+        uploaded_image = request.FILES.get(file_field)
+        direct_image_url = form.cleaned_data.get(url_field)
+
+        if uploaded_image:
+            try:
+                resolved.append((order, upload_to_imgbb(uploaded_image)))
+            except Exception as exc:
+                form.add_error(file_field, f"Image upload failed: {exc}")
+                has_errors = True
+        elif direct_image_url:
+            resolved.append((order, resolve_direct_image_url(direct_image_url.strip())))
+
+    extra_orders = set()
+    for key in list(request.FILES.keys()) + list(request.POST.keys()):
+        for prefix in ("extra_image_file_", "extra_image_url_"):
+            if key.startswith(prefix):
+                suffix = key[len(prefix):]
+                if suffix.isdigit():
+                    extra_orders.add(int(suffix))
+
+    for order in sorted(extra_orders):
+        uploaded_extra = request.FILES.get(f"extra_image_file_{order}")
+        direct_extra_url = (request.POST.get(f"extra_image_url_{order}") or "").strip()
+
+        if uploaded_extra:
+            try:
+                resolved.append((order, upload_to_imgbb(uploaded_extra)))
+            except Exception as exc:
+                form.add_error(None, f"Image #{order} upload failed: {exc}")
+                has_errors = True
+        elif direct_extra_url:
+            resolved.append((order, resolve_direct_image_url(direct_extra_url)))
+
+    return resolved, has_errors
+
+
+def _build_image_slot_rows(form, product=None):
+    """Build template context rows pairing each image slot with its form fields and saved image."""
+    existing_by_order = {}
+    if product is not None:
+        for idx, img in enumerate(product.images.order_by("display_order", "id"), start=1):
+            slot_order = img.display_order if img.display_order >= 1 else idx
+            while slot_order in existing_by_order:
+                slot_order += 1
+            existing_by_order[slot_order] = img
+
+    rows = []
+    for order, label, file_field, url_field in IMAGE_SLOTS:
+        existing_img = existing_by_order.get(order)
+        file_bound = form[file_field]
+        url_bound = form[url_field]
+        has_posted_url = bool(form.is_bound and (form.data.get(url_field) or "").strip())
+        is_visible = (
+            order == 1
+            or existing_img is not None
+            or has_posted_url
+            or bool(file_bound.errors)
+            or bool(url_bound.errors)
+        )
+        rows.append(
+            {
+                "order": order,
+                "label": label,
+                "file_field": file_bound,
+                "url_field": url_bound,
+                "existing_image": existing_img,
+                "is_visible": is_visible,
+            }
+        )
+
+    extra_saved_images = [
+        {"order": order, "label": f"Image #{order}", "existing_image": img}
+        for order, img in sorted(existing_by_order.items())
+        if order > len(IMAGE_SLOTS)
+    ]
+
+    return rows, extra_saved_images
+
+
 # ============================================================
 # ADD PRODUCT
 # ============================================================
@@ -224,59 +316,27 @@ def product_add(request):
         )
 
         if form.is_valid():
-
-            uploaded_image = request.FILES.get("image")
-            direct_image_url = form.cleaned_data.get("image_url")
-
-            # ------------------------------------------------
-            # Resolve image (Upload file OR use direct ImgBB URL)
-            # ------------------------------------------------
-
-            image_url = None
-
-            if uploaded_image:
-
-                try:
-
-                    image_url = upload_to_imgbb(
-                        uploaded_image
-                    )
-
-                except Exception as exc:
-
-                    form.add_error(
-                        "image",
-                        f"Image upload failed: {exc}"
-                    )
-
-                    return render(
-                        request,
-                        "dashboard/product_form.html",
-                        {
-                            "form": form,
-                            "title": "Add Product",
-                        }
-                    )
-
-            elif direct_image_url:
-                image_url = resolve_direct_image_url(direct_image_url.strip())
-
-            # ------------------------------------------------
-            # Save product
-            # ------------------------------------------------
+            resolved_slots, has_errors = _resolve_slot_images(request, form)
+            if has_errors:
+                image_slots, extra_saved_images = _build_image_slot_rows(form)
+                return render(
+                    request,
+                    "dashboard/product_form.html",
+                    {
+                        "form": form,
+                        "title": "Add Product",
+                        "image_slots": image_slots,
+                        "extra_saved_images": extra_saved_images,
+                    }
+                )
 
             product = form.save()
 
-            # ------------------------------------------------
-            # Save ImgBB URL
-            # ------------------------------------------------
-
-            if image_url:
-
+            for order, image_url in resolved_slots:
                 ProductImage.objects.create(
                     product=product,
                     image=image_url,
-                    display_order=1
+                    display_order=order
                 )
 
             messages.success(
@@ -292,12 +352,15 @@ def product_add(request):
 
         form = ProductForm()
 
+    image_slots, extra_saved_images = _build_image_slot_rows(form)
     return render(
         request,
         "dashboard/product_form.html",
         {
             "form": form,
             "title": "Add Product",
+            "image_slots": image_slots,
+            "extra_saved_images": extra_saved_images,
         }
     )
 
@@ -325,60 +388,33 @@ def product_edit(request, pk):
         )
 
         if form.is_valid():
+            resolved_slots, has_errors = _resolve_slot_images(request, form)
+            if has_errors:
+                image_slots, extra_saved_images = _build_image_slot_rows(form, product)
+                return render(
+                    request,
+                    "dashboard/product_form.html",
+                    {
+                        "form": form,
+                        "product": product,
+                        "title": "Edit Product",
+                        "image_slots": image_slots,
+                        "extra_saved_images": extra_saved_images,
+                    }
+                )
 
-            uploaded_image = request.FILES.get("image")
-            direct_image_url = form.cleaned_data.get("image_url")
-
-            # ------------------------------------------------
-            # Resolve image (Upload file OR use direct ImgBB URL)
-            # ------------------------------------------------
-
-            image_url = None
-
-            if uploaded_image:
-
-                try:
-
-                    image_url = upload_to_imgbb(
-                        uploaded_image
-                    )
-
-                except Exception as exc:
-
-                    form.add_error(
-                        "image",
-                        f"Image upload failed: {exc}"
-                    )
-
-                    return render(
-                        request,
-                        "dashboard/product_form.html",
-                        {
-                            "form": form,
-                            "product": product,
-                            "title": "Edit Product",
-                        }
-                    )
-
-            elif direct_image_url:
-                image_url = resolve_direct_image_url(direct_image_url.strip())
-
-            # Save normal product changes
             form.save()
 
-            if image_url:
-
-                # Update primary image if exists, or create new one
-                primary_image = product.images.first()
-
-                if primary_image:
-                    primary_image.image = image_url
-                    primary_image.save()
+            for order, image_url in resolved_slots:
+                existing_image = product.images.filter(display_order=order).first()
+                if existing_image:
+                    existing_image.image = image_url
+                    existing_image.save()
                 else:
                     ProductImage.objects.create(
                         product=product,
                         image=image_url,
-                        display_order=1
+                        display_order=order
                     )
 
             messages.success(
@@ -396,6 +432,7 @@ def product_edit(request, pk):
             instance=product
         )
 
+    image_slots, extra_saved_images = _build_image_slot_rows(form, product)
     return render(
         request,
         "dashboard/product_form.html",
@@ -403,6 +440,8 @@ def product_edit(request, pk):
             "form": form,
             "product": product,
             "title": "Edit Product",
+            "image_slots": image_slots,
+            "extra_saved_images": extra_saved_images,
         }
     )
 
